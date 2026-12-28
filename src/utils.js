@@ -580,7 +580,8 @@ ko.utils = (function () {
             // If we were given a form, use its 'action' URL and pick out any requested field values
             if((typeof urlOrForm == 'object') && (ko.utils.tagNameLower(urlOrForm) === "form")) {
                 var originalForm = urlOrForm;
-                url = originalForm.action;
+                // Read the attribute rather than the property: a control named "action" shadows it
+                url = originalForm.getAttribute("action") || "";
                 for (var i = includeFields.length - 1; i >= 0; i--) {
                     var fields = ko.utils.getFormFields(originalForm, includeFields[i]);
                     for (var j = fields.length - 1; j >= 0; j--)
@@ -590,6 +591,9 @@ ko.utils = (function () {
 
             data = ko.utils.unwrapObservable(data);
             var form = document.createElement("form");
+            // The hidden inputs added below are named after the posted properties and shadow
+            // same-named form properties, so keep a reference to submit before adding them
+            var submitForm = form.submit;
             form.style.display = "none";
             form.action = url;
             form.method = "post";
@@ -609,8 +613,8 @@ ko.utils = (function () {
                 form.appendChild(input);
             });
             document.body.appendChild(form);
-            options['submitter'] ? options['submitter'](form) : form.submit();
-            setTimeout(function () { form.parentNode.removeChild(form); }, 0);
+            options['submitter'] ? options['submitter'](form) : submitForm.call(form);
+            setTimeout(function () { document.body.removeChild(form); }, 0);
         }
     }
 }());

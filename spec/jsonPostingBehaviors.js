@@ -45,6 +45,43 @@ describe('JSON posting', function() {
         expect(ko.utils.getFormFields(submittedForm, 'authenticity_token')[0].value).toEqual('wantedval2');
     });
 
+    it('Given an existing form with a control named \'action\', should still take the URL from the \'action\' attribute', function() {
+        var existingForm = document.createElement("FORM");
+        existingForm.setAttribute('action', 'http://example.com/blah');
+        existingForm.innerHTML = '<input name="action" value="save"/>';
+
+        var submittedForm;
+        ko.utils.postJson(existingForm, {myModel : {a : 1}}, { submitter : function(x) { submittedForm = x } });
+
+        expect(submittedForm.action).toEqual('http://example.com/blah');
+    });
+
+    it('Should post data that includes a property named \'submit\'', function() {
+        var originalSubmit = HTMLFormElement.prototype.submit, submittedForm;
+        HTMLFormElement.prototype.submit = function() { submittedForm = this };
+        try {
+            ko.utils.postJson('http://example.com/some/url', { submit : 1 });
+        } finally {
+            HTMLFormElement.prototype.submit = originalSubmit;
+        }
+
+        expect(ko.utils.getFormFields(submittedForm, 'submit')[0].value).toEqual('1');
+    });
+
+    it('Should remove the temporary form when the data includes a property named \'parentNode\'', function() {
+        var originalSubmit = HTMLFormElement.prototype.submit, submittedForm;
+        HTMLFormElement.prototype.submit = function() { submittedForm = this };
+        try {
+            ko.utils.postJson('http://example.com/some/url', { parentNode : 1 });
+        } finally {
+            HTMLFormElement.prototype.submit = originalSubmit;
+        }
+
+        waitsFor(function() {
+            return !document.body.contains(submittedForm);
+        }, 'the temporary form to be removed from the document', 500);
+    });
+
     it('Should not truncate large values', function() {
         // Represents https://github.com/knockout/knockout/issues/1252
         var longString = new Array(1000000).join('a'),
